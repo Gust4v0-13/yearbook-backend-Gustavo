@@ -18,9 +18,10 @@ Esta API é uma adaptação da API de referência (Aluno/Mensagem) para o tema d
 - Express 5;
 - Prisma 6 + PostgreSQL (Neon);
 - `bcryptjs`, `jsonwebtoken`, `dotenv` e `cors`;
+- Upstash Redis REST para rate limiting compartilhado em produção;
 - Bruno para testes manuais/automatizados da API;
 - Vercel para execução serverless;
-- GitHub Actions para verificação de sintaxe.
+- GitHub Actions para verificação de sintaxe e testes unitários.
 
 ## Estrutura do projeto
 
@@ -31,20 +32,19 @@ Esta API é uma adaptação da API de referência (Aluno/Mensagem) para o tema d
 ├── middlewares/          Autenticação, autorização, logs e erros
 ├── utils/                Hash de senha e JWT
 ├── prisma/
-│   ├── schema.prisma     Modelo do banco
-│   ├── migrations/       Histórico das alterações do banco
+│   ├── schema.prisma     Modelo dos dados
+│   ├── migrations/       Histórico das alterações
 │   ├── seed.js           Dados iniciais para desenvolvimento
 │   └── client.js         Instância do Prisma Client
 ├── docs/API.md           Detalhamento do contrato da API
 ├── bruno/                Coleção e ambiente local/produção do Bruno
-├── .github/workflows/    Smoke test do GitHub Actions
+├── .github/workflows/    Verificações automatizadas
 ├── index.js              Entrada da aplicação
 ├── vercel.json           Configuração de deploy na Vercel
-├── .env.example          Modelo das variáveis de ambiente
-└── package.json          Scripts e dependências
+└── .env.example          Modelo das variáveis de ambiente
 ```
 
-## Endpoints disponíveis
+## Endpoints
 
 Consulte [docs/API.md](./docs/API.md) para os campos dos modelos e as regras de autenticação.
 
@@ -54,37 +54,33 @@ Consulte [docs/API.md](./docs/API.md) para os campos dos modelos e as regras de 
 
 Instale:
 
-- Node.js 18.18+;
+- Node.js **24 ou superior**;
 - npm;
 - uma instância PostgreSQL. Para acompanhar a configuração usada no projeto, crie um banco gratuito no [Neon](https://neon.tech/). Também é possível usar PostgreSQL local.
 
 ### 2. Baixar e instalar
 
 ```bash
-git clone <URL_DO_REPOSITORIO>
-cd api-galeria-gustavo
-npm install
+git clone https://github.com/Gust4v0-13/yearbook-backend-Gustavo.git
+cd yearbook-backend-Gustavo
+npm ci
 ```
-
-Se o repositório tiver sido baixado como ZIP, basta entrar na pasta do projeto e executar `npm install`.
 
 ### 3. Configurar as variáveis de ambiente
 
-Crie o arquivo `.env` a partir do exemplo:
+Crie o arquivo `.env` a partir do exemplo e preencha os valores reais:
 
 ```bash
 cp .env.example .env
 ```
 
-Preencha o arquivo:
+- `DATABASE_URL`: conexão com o PostgreSQL.
+- `JWT_SECRET`: segredo aleatório com pelo menos 32 caracteres.
+- `CORS_ORIGINS`: origens completas do frontend, separadas por vírgula.
+- `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN`: credenciais REST de um banco Upstash Redis. São obrigatórias na Vercel para que o limitador de login funcione entre instâncias.
+- `SEED_*`: credenciais locais para o seed; não use nem configure essas credenciais na produção.
 
-```env
-PORT=3000
-DATABASE_URL="postgresql://usuario:senha@host/banco?sslmode=require"
-JWT_SECRET="um-segredo-local-dificil-de-adivinhar"
-```
-
-`DATABASE_URL` deve apontar para o banco PostgreSQL criado no passo anterior. Não compartilhe nem versione o `.env`.
+Não compartilhe nem versione o arquivo `.env`.
 
 ### 4. Criar as tabelas e os dados de exemplo
 
@@ -94,76 +90,45 @@ npx prisma migrate deploy
 node prisma/seed.js
 ```
 
-O seed é idempotente e pode ser executado mais de uma vez. Em um banco novo, ele cria:
-
-- artista e administrador com credenciais definidas por `SEED_USER_EMAIL`, `SEED_USER_PASSWORD`, `SEED_ADMIN_EMAIL` e `SEED_ADMIN_PASSWORD` no `.env`.
-
-As senhas devem ter pelo menos 8 caracteres (usuário) e 12 caracteres (administrador). O seed recusa execução em produção.
+O seed é idempotente, cria o artista e o administrador com credenciais definidas pelas variáveis `SEED_USER_EMAIL`, `SEED_USER_PASSWORD`, `SEED_ADMIN_EMAIL` e `SEED_ADMIN_PASSWORD`, e recusa execução em produção.
 
 ### 5. Executar a API
-
-Para desenvolvimento, com reinício automático:
 
 ```bash
 npm run dev
 ```
 
-Para iniciar sem o Nodemon:
-
-```bash
-npm start
-```
-
-Teste se o servidor está respondendo:
-
-```bash
-curl http://localhost:3000/status
-```
-
-Resposta esperada, com um timestamp variável:
-
-```json
-{
-  "status": "ok",
-  "timestamp": "2026-01-01T00:00:00.000Z"
-}
-```
+Para iniciar sem o Nodemon, use `npm start`. Teste com `curl http://localhost:3000/status`.
 
 ### 6. Testar com Bruno
 
 1. Instale o [Bruno](https://www.usebruno.com/).
 2. Abra a pasta `bruno/` como coleção.
-3. Selecione o ambiente local, que aponta `baseUrl` para `http://localhost:3000`.
+3. Selecione o ambiente local.
 4. Execute `Register` ou use os usuários criados pelo seed.
-5. Execute `Login` ou `Login Admin`. O script da requisição salva automaticamente o JWT nas variáveis `tokenDono`/`tokenAdmin`.
-6. Execute as requisições de artistas e desenhos. As variáveis de IDs também são preenchidas pelos scripts da coleção quando aplicável.
-
-A coleção inclui casos de sucesso e de erro, como requisições sem token, artista inexistente, desenho sem título e exclusão sem permissão.
+5. Execute `Login` ou `Login Admin`; os scripts salvam o JWT nas variáveis `tokenDono`/`tokenAdmin`.
+6. Execute as requisições de artistas e desenhos.
 
 ## Deploy na Vercel
 
-O arquivo `vercel.json` já configura `index.js` como função serverless. Ao importar o repositório na Vercel, configure no projeto as mesmas variáveis `DATABASE_URL` e `JWT_SECRET` usadas no ambiente de produção. O banco deve ser acessível pela internet, como o Neon.
+Configure no projeto Vercel, nos ambientes Production e Preview conforme necessário:
 
-O seed deve ser executado com cuidado e preferencialmente apenas no banco de desenvolvimento. Para aplicar as migrações no banco de produção, use:
+- `DATABASE_URL`
+- `JWT_SECRET` (segredo aleatório forte, mínimo 32 caracteres)
+- `CORS_ORIGINS` (domínio exato do frontend, por exemplo `https://seu-frontend.vercel.app`)
+- `UPSTASH_REDIS_REST_URL`
+- `UPSTASH_REDIS_REST_TOKEN`
 
-```bash
-npx prisma migrate deploy
-```
+Não configure as variáveis `SEED_*` na produção. Não publique valores secretos em commits, issues ou mensagens.
 
-## Scripts e comandos úteis
+O login usa uma janela fixa de 15 minutos e permite até 10 tentativas por IP. Em produção, o contador é atualizado atomicamente no Redis compartilhado; se o Redis não estiver configurado ou ficar indisponível, a rota de login responde com HTTP 503 em vez de desativar a proteção. Localmente, sem as variáveis Upstash, é usado um limitador em memória apenas para desenvolvimento.
 
-| Comando                                         | Finalidade                                     |
-| ----------------------------------------------- | ---------------------------------------------- |
-| `npm install`                                   | Instala as dependências                        |
-| `npm run dev`                                   | Inicia com Nodemon                             |
-| `npm start`                                     | Inicia a API diretamente                       |
-| `npx prisma generate`                           | Gera o Prisma Client                           |
-| `npx prisma migrate deploy`                     | Aplica migrações existentes                    |
-| `npx prisma migrate dev --name nome-da-mudanca` | Cria/aplica migração durante o desenvolvimento |
-| `node prisma/seed.js`                           | Insere os dados iniciais                       |
+Para aplicar migrações no banco de produção, execute `npx prisma migrate deploy` em um ambiente controlado.
 
-O workflow do GitHub Actions verifica a sintaxe dos arquivos JavaScript e executa os testes unitários em pushes e pull requests. Para reproduzir essa verificação localmente:
+## Testes
 
 ```bash
+npm ci
+npm test
 find . -name '*.js' -not -path './node_modules/*' -exec node --check {} +
 ```
