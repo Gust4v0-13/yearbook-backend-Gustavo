@@ -1,129 +1,60 @@
-# Galeria de Desenhos — Backend
+# Portfólio de Desenhos — Backend
 
-Back-end da aplicação **Galeria de Desenhos**, adaptado a partir da API de referência do professor (Yearbook Digital), desenvolvido para registrar perfis de artistas e os desenhos que eles publicam. Este repositório contém somente a API; o front-end pode consumi-la por HTTP.
-
-## Mapeamento do domínio
-
-Esta API é uma adaptação da API de referência (Aluno/Mensagem) para o tema de uma galeria de desenhos, mantendo a mesma arquitetura (usuário com senha em hash, `role`, relacionamento 1:N com chave estrangeira).
-
-| Original | Adaptado |
-| --- | --- |
-| `Aluno` (com `senhaHash`, `role`) | `Artista` |
-| `Mensagem` (pertence a um aluno) | `Desenho` (pertence a um artista) |
-| rotas `/alunos`, `/mensagens` | `/artistas`, `/desenhos` |
+API REST do portfólio pessoal de desenhos. O repositório contém o backend; o frontend será desenvolvido separadamente.
 
 ## Stack
 
-- Node.js **24 ou superior** e npm;
-- Express 5;
-- Prisma 6 + PostgreSQL (Neon);
-- `bcryptjs`, `jsonwebtoken`, `dotenv` e `cors`;
-- Upstash Redis REST para rate limiting compartilhado em produção;
-- Bruno para testes manuais/automatizados da API;
-- Vercel para execução serverless;
-- GitHub Actions para verificação de sintaxe e testes unitários.
+- Node.js 24 ou superior e Express 5;
+- Prisma 6 + PostgreSQL;
+- Cloudinary para armazenamento de imagens;
+- JWT e bcryptjs para autenticação administrativa;
+- Upstash Redis REST para limitar tentativas de login em produção;
+- Vercel para execução serverless.
 
-## Estrutura do projeto
-
-```text
-.
-├── controllers/          Regras de negócio de autenticação, artistas e desenhos
-├── routes/               Rotas Express
-├── middlewares/          Autenticação, autorização, logs e erros
-├── utils/                Hash de senha e JWT
-├── prisma/
-│   ├── schema.prisma     Modelo dos dados
-│   ├── migrations/       Histórico das alterações
-│   ├── seed.js           Dados iniciais para desenvolvimento
-│   └── client.js         Instância do Prisma Client
-├── docs/API.md           Detalhamento do contrato da API
-├── bruno/                Coleção e ambiente local/produção do Bruno
-├── .github/workflows/    Verificações automatizadas
-├── index.js              Entrada da aplicação
-├── vercel.json           Configuração de deploy na Vercel
-└── .env.example          Modelo das variáveis de ambiente
-```
-
-## Endpoints
-
-Consulte [docs/API.md](./docs/API.md) para os campos dos modelos e as regras de autenticação.
-
-## Como replicar o projeto
-
-### 1. Pré-requisitos
-
-Instale:
-
-- Node.js **24 ou superior**;
-- npm;
-- uma instância PostgreSQL. Para acompanhar a configuração usada no projeto, crie um banco gratuito no [Neon](https://neon.tech/). Também é possível usar PostgreSQL local.
-
-### 2. Baixar e instalar
+## Instalação local
 
 ```bash
-git clone https://github.com/Gust4v0-13/yearbook-backend-Gustavo.git
-cd yearbook-backend-Gustavo
 npm ci
-```
-
-### 3. Configurar as variáveis de ambiente
-
-Crie o arquivo `.env` a partir do exemplo e preencha os valores reais:
-
-```bash
 cp .env.example .env
 ```
 
-- `DATABASE_URL`: conexão com o PostgreSQL.
-- `JWT_SECRET`: segredo aleatório com pelo menos 32 caracteres.
-- `CORS_ORIGINS`: origens completas do frontend, separadas por vírgula.
-- `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN`: credenciais REST de um banco Upstash Redis. São obrigatórias na Vercel para que o limitador de login funcione entre instâncias.
-- `SEED_*`: credenciais locais para o seed; não use nem configure essas credenciais na produção.
+Preencha no `.env` as credenciais do PostgreSQL, JWT, Upstash Redis e Cloudinary. Não compartilhe nem versione esse arquivo.
 
-Não compartilhe nem versione o arquivo `.env`.
-
-### 4. Criar as tabelas e os dados de exemplo
+A conta administrativa de desenvolvimento é criada pelo seed. Defina `SEED_ADMIN_EMAIL` e `SEED_ADMIN_PASSWORD` (mínimo de 12 caracteres) e execute:
 
 ```bash
 npx prisma generate
 npx prisma migrate deploy
 node prisma/seed.js
-```
-
-O seed é idempotente, cria o artista e o administrador com credenciais definidas pelas variáveis `SEED_USER_EMAIL`, `SEED_USER_PASSWORD`, `SEED_ADMIN_EMAIL` e `SEED_ADMIN_PASSWORD`, e recusa execução em produção.
-
-### 5. Executar a API
-
-```bash
 npm run dev
 ```
 
-Para iniciar sem o Nodemon, use `npm start`. Teste com `curl http://localhost:3000/status`.
+O seed não pode ser executado em produção. Não há cadastro público: o portfólio é operado por uma única conta ADMIN.
 
-### 6. Testar com Bruno
+## Funcionalidades da API
 
-1. Instale o [Bruno](https://www.usebruno.com/).
-2. Abra a pasta `bruno/` como coleção.
-3. Selecione o ambiente local.
-4. Execute `Register` ou use os usuários criados pelo seed.
-5. Execute `Login` ou `Login Admin`; os scripts salvam o JWT nas variáveis `tokenDono`/`tokenAdmin`.
-6. Execute as requisições de artistas e desenhos.
+- Listagem pública de desenhos e contagem de curtidas;
+- Criação, edição e exclusão de desenhos restritas a ADMIN;
+- Campos do desenho: título, descrição, categoria e imagem;
+- Upload binário de imagens para Cloudinary (JPEG, PNG, WebP ou GIF, até 4 MB);
+- Curtidas sem login, com UUID persistido no navegador e hash SHA-256 no banco;
+- Exclusividade de uma curtida por identificador de navegador e desenho.
+
+Consulte [docs/API.md](./docs/API.md) para o contrato completo e exemplos de cabeçalhos.
 
 ## Deploy na Vercel
 
-Configure no projeto Vercel, nos ambientes Production e Preview conforme necessário:
+Configure nos ambientes necessários:
 
 - `DATABASE_URL`
-- `JWT_SECRET` (segredo aleatório forte, mínimo 32 caracteres)
-- `CORS_ORIGINS` (domínio exato do frontend, por exemplo `https://seu-frontend.vercel.app`)
-- `UPSTASH_REDIS_REST_URL`
-- `UPSTASH_REDIS_REST_TOKEN`
+- `JWT_SECRET` (mínimo de 32 caracteres)
+- `CORS_ORIGINS` (origem exata do frontend)
+- `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN`
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` e `CLOUDINARY_API_SECRET`
 
-Não configure as variáveis `SEED_*` na produção. Não publique valores secretos em commits, issues ou mensagens.
+As credenciais do Cloudinary e do Redis são segredos. Nunca as coloque no código, no frontend ou em commits. Após configurar variáveis na Vercel, faça um novo deploy.
 
-O login usa uma janela fixa de 15 minutos e permite até 10 tentativas por IP. Em produção, o contador é atualizado atomicamente no Redis compartilhado; se o Redis não estiver configurado ou ficar indisponível, a rota de login responde com HTTP 503 em vez de desativar a proteção. Localmente, sem as variáveis Upstash, é usado um limitador em memória apenas para desenvolvimento.
-
-Para aplicar migrações no banco de produção, execute `npx prisma migrate deploy` em um ambiente controlado.
+Antes de publicar a nova versão, aplique a migração Prisma no PostgreSQL de produção com `npx prisma migrate deploy`, em um ambiente controlado com acesso ao banco.
 
 ## Testes
 
@@ -132,3 +63,5 @@ npm ci
 npm test
 find . -name '*.js' -not -path './node_modules/*' -exec node --check {} +
 ```
+
+O login exige Upstash Redis em produção; sem as credenciais ou se o serviço estiver indisponível, retorna HTTP 503 em vez de desativar a proteção.

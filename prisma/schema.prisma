@@ -12,27 +12,41 @@ enum Role {
   ADMIN
 }
 
-// Model Desenho — representa a tabela "Desenho" no banco
 model Desenho {
-  id        Int      @id @default(autoincrement())
-  titulo    String
-  imagemUrl String?
-  artistaId Int
-  artista   Artista  @relation(fields: [artistaId], references: [id], onDelete: Cascade)
-  criadoEm  DateTime @default(now())
+  id              Int       @id @default(autoincrement())
+  titulo          String
+  descricao       String?   @db.VarChar(2000)
+  categoria       String    @db.VarChar(80)
+  imagemUrl       String?
+  imagemPublicId  String?
+  artistaId       Int
+  artista         Artista   @relation(fields: [artistaId], references: [id], onDelete: Cascade)
+  curtidas        Curtida[]
+  criadoEm        DateTime  @default(now())
+  atualizadoEm    DateTime  @updatedAt
 }
 
-// Model Artista — representa a tabela "Artista" no banco
 model Artista {
-  id            Int        @id @default(autoincrement())
+  id            Int       @id @default(autoincrement())
   nome          String
-  email         String     @unique
+  email         String    @unique
   senhaHash     String
   cidade        String?
   bio           String?
   tecnica       String?
   fotoUrl       String?
-  role          Role       @default(USER)
-  criadoEm      DateTime   @default(now())
+  role          Role      @default(USER)
+  criadoEm      DateTime  @default(now())
   desenhos      Desenho[]
+}
+
+model Curtida {
+  id             Int      @id @default(autoincrement())
+  desenhoId      Int
+  visitanteHash  String   @db.Char(64)
+  desenho        Desenho  @relation(fields: [desenhoId], references: [id], onDelete: Cascade)
+  criadoEm       DateTime @default(now())
+
+  @@unique([desenhoId, visitanteHash])
+  @@index([desenhoId])
 }
