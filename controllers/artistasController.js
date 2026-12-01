@@ -1,5 +1,5 @@
 import prisma from "../prisma/client.js";
-import { validarId, validarEmail, validarTexto } from "../utils/validacao.js";
+import { validarId, validarEmail, validarTexto, validarUrlHttp } from "../utils/validacao.js";
 
 const selectSemSenha = {
   id: true, nome: true, email: true, cidade: true, bio: true,
@@ -69,6 +69,9 @@ export async function atualizarArtista(req, res, next) {
   if (dados.email !== undefined) {
     if (!validarEmail(dados.email)) return res.status(400).json({ erro: "Email inválido" });
     dados.email = dados.email.trim().toLowerCase();
+  }
+  if (dados.fotoUrl !== undefined && dados.fotoUrl !== null && !validarUrlHttp(dados.fotoUrl)) {
+    return res.status(400).json({ erro: "fotoUrl deve ser uma URL HTTP ou HTTPS válida" });
   }
 
   try {
