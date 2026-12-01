@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import prisma from "../prisma/client.js";
 import { validarId, validarTexto } from "../utils/validacao.js";
 import { enviarImagemCloudinary, excluirImagemCloudinary } from "../utils/cloudinary.js";
