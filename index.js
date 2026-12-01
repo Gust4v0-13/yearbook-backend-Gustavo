@@ -1,47 +1,54 @@
 import "dotenv/config";
-import express from "express"; // importa o Express
-import cors from "cors"; // novo import
-import logger from "./middlewares/logger.js"; // importa o middleware de log
-import tratarErro from "./middlewares/erro.js"; // novo import
-import artistasRouter from "./routes/artistas.js"; // importa o router de artistas
-import desenhosRouter from "./routes/desenhos.js"; // importa o router de desenhos
+import express from "express";
+import cors from "cors";
+import logger from "./middlewares/logger.js";
+import tratarErro from "./middlewares/erro.js";
+import artistasRouter from "./routes/artistas.js";
+import desenhosRouter from "./routes/desenhos.js";
 import authRouter from "./routes/auth.js";
 
 const app = express();
-const PORT = process.env.PORT || 3000; // lê do .env, com fallback para 3000
+const PORT = process.env.PORT || 3000;
+const origensPermitidas = (process.env.CORS_ORIGINS ||
+  "http://localhost:5173,http://localhost:3000")
+  .split(",").map((origem) => origem.trim()).filter(Boolean);
 
-app.use(cors()); // 1º — libera CORS para qualquer origem
-app.use(express.json()); // 2º — parseia JSON do body
-app.use(logger); // 3º — registra log de cada requisição
+app.disable("x-powered-by");
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  next();
+});
+app.use(cors({
+  origin(origem, callback) {
+    if (!origem || origensPermitidas.includes(origem)) return callback(null, true);
+    return callback(null, false);
+  },
+  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+}));
+app.use(express.json({ limit: "10kb" }));
+app.use(logger);
 
-// rota raiz — boas-vindas
 app.get("/", (req, res) => {
   res.json({ mensagem: "Galeria API está no ar! 🎨" });
 });
 
-// rota de health check
 app.get("/status", (req, res) => {
   res.json({ status: "ok", timestamp: new Date() });
 });
 
-// monta as rotas em /auth/register e /auth/login
 app.use("/auth", authRouter);
-
-// registra as rotas de artistas com prefixo /artistas
 app.use("/artistas", artistasRouter);
-
-// registra as rotas de desenhos com prefixo /desenhos
 app.use("/desenhos", desenhosRouter);
 
-// Middleware de erro — SEMPRE por último, depois das rotas
+app.use((req, res) => res.status(404).json({ erro: "Rota não encontrada" }));
 app.use(tratarErro);
 
-// inicia o servidor localmente — na Vercel essa parte é pulada
 if (process.env.VERCEL !== "1") {
-  app.listen(PORT, () => {
-    console.log(`Servidor rodando em http://localhost:${PORT}`);
-  });
+  app.listen(PORT, () => console.log(`Servidor rodando em http://localhost:${PORT}`));
 }
 
-// exporta o app para a Vercel usar como serverless function
 export default app;

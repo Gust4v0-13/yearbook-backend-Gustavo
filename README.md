@@ -14,7 +14,7 @@ Esta API é uma adaptação da API de referência (Aluno/Mensagem) para o tema d
 
 ## Stack
 
-- Node.js **18.18 ou superior** e npm;
+- Node.js **24 ou superior** e npm;
 - Express 5;
 - Prisma 6 + PostgreSQL (Neon);
 - `bcryptjs`, `jsonwebtoken`, `dotenv` e `cors`;
@@ -96,11 +96,9 @@ node prisma/seed.js
 
 O seed é idempotente e pode ser executado mais de uma vez. Em um banco novo, ele cria:
 
-- artista: `clara@email.com` / `senha123`;
-- administrador: `admin@email.com` / `admin123`;
-- dois desenhos iniciais da Clara.
+- artista e administrador com credenciais definidas por `SEED_USER_EMAIL`, `SEED_USER_PASSWORD`, `SEED_ADMIN_EMAIL` e `SEED_ADMIN_PASSWORD` no `.env`.
 
-Essas credenciais são apenas para desenvolvimento. Troque-as ou remova os dados antes de qualquer uso público.
+As senhas devem ter pelo menos 8 caracteres (usuário) e 12 caracteres (administrador). O seed recusa execução em produção.
 
 ### 5. Executar a API
 
@@ -164,7 +162,7 @@ npx prisma migrate deploy
 | `npx prisma migrate dev --name nome-da-mudanca` | Cria/aplica migração durante o desenvolvimento |
 | `node prisma/seed.js`                           | Insere os dados iniciais                       |
 
-O workflow do GitHub Actions verifica a sintaxe dos arquivos JavaScript após cada push. Para reproduzir essa verificação localmente:
+O workflow do GitHub Actions verifica a sintaxe dos arquivos JavaScript e executa os testes unitários em pushes e pull requests. Para reproduzir essa verificação localmente:
 
 ```bash
 find . -name '*.js' -not -path './node_modules/*' -exec node --check {} +
