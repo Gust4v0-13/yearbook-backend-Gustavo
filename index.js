@@ -27,18 +27,13 @@ app.use(cors({
     return callback(null, false);
   },
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Visitor-Id"],
 }));
 app.use(express.json({ limit: "10kb" }));
 app.use(logger);
 
-app.get("/", (req, res) => {
-  res.json({ mensagem: "Galeria API está no ar! 🎨" });
-});
-
-app.get("/status", (req, res) => {
-  res.json({ status: "ok", timestamp: new Date() });
-});
+app.get("/", (req, res) => res.json({ mensagem: "Galeria API está no ar! 🎨" }));
+app.get("/status", (req, res) => res.json({ status: "ok", timestamp: new Date() }));
 
 app.use("/auth", authRouter);
 app.use("/artistas", artistasRouter);
